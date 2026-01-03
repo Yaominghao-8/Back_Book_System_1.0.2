@@ -1,0 +1,16 @@
+{
+  "description": "默写统计系统 Pro",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "2.19.4",
+  "appid": "wx5ee96018b9a03a5e",
+  "projectname": "默写统计系统Pro",
+  "condition": {}
+}

@@ -1,0 +1,7 @@
+{
+  "desc": "默写统计系统 sitemap",
+  "rules": [{
+    "action": "allow",
+    "page": "pages/index/index"
+  }]
+}

@@ -1,0 +1,460 @@
+<view class="container">
+  <!-- 头部 -->
+  <view class="header">
+    <view class="title">📚 默写统计系统 Pro</view>
+    <view class="subtitle">数据已自动保存 | 当前组别: {{currentGroupName}}</view>
+    <view class="prefix-info">{{categoryInfo}}</view>
+  </view>
+  
+  <!-- 分类标签 -->
+  <scroll-view class="category-tabs" scroll-x>
+    <block wx:for="{{groupCategories}}" wx:key="index">
+      <view 
+        class="category-tab {{item.type}} {{currentTableNum >= item.range[0] && currentTableNum <= item.range[1] ? 'active' : ''}}"
+        bindtap="switchCategory"
+        data-start="{{item.range[0]}}"
+      >
+        {{item.name}} ({{item.range[0]}}-{{item.range[1]}}组)
+      </view>
+    </block>
+  </scroll-view>
+  
+  <!-- 选择信息 -->
+  <view class="student-selection-info" wx:if="{{selectedStudent || selectedScoreStudent}}">
+    <text wx:if="{{activeTab === 'recite' && selectedStudent}}">
+      当前选中学生: {{selectedStudent.name}} (编号: {{selectedStudent.num}})
+    </text>
+    <text wx:if="{{activeTab === 'score' && selectedScoreStudent}}">
+      当前选中学生: {{selectedScoreStudent.name}} (编号: {{selectedScoreStudent.num}}) | 当前分数: {{selectedScoreStudent.score}}
+    </text>
+  </view>
+  
+  <!-- 控制面板 -->
+  <view class="control-panel">
+    <!-- 表格切换 -->
+    <view class="control-item">
+      <view class="control-label">切换表格 (1-40):</view>
+      <view class="control-input-group">
+        <input 
+          type="number" 
+          value="{{tableNumInput}}" 
+          bindinput="onTableNumInput" 
+          placeholder="输入1-40"
+          class="number-input"
+        />
+        <button class="btn mini-btn" bindtap="loadTable">加载/切换</button>
+      </view>
+    </view>
+    
+    <!-- 编辑操作下拉菜单 -->
+    <view class="control-item">
+      <view class="control-label">编辑操作:</view>
+      <view class="edit-dropdown">
+        <button 
+          class="btn edit-btn" 
+          bindtap="onEditButtonTap"
+        >
+          📝 编辑
+        </button>
+        <view class="edit-dropdown-content" wx:if="{{showEditDropdown}}">
+          <view class="dropdown-item" data-action="editStudent" bindtap="onDropdownItemTap">
+            <text>✏️ 更改选中学生姓名</text>
+          </view>
+          <view class="dropdown-item" data-action="batchName" bindtap="onDropdownItemTap">
+            <text>👥 批量更改学生名字</text>
+          </view>
+          <view class="dropdown-item" data-action="groupName" bindtap="onDropdownItemTap">
+            <text>🏷️ 更改当前组别名</text>
+          </view>
+          <view class="dropdown-item" data-action="prefix" bindtap="onDropdownItemTap">
+            <text>🏷️ 更改当前组前缀</text>
+          </view>
+          <view class="dropdown-item" data-action="fullScore" bindtap="onDropdownItemTap">
+            <text>💯 更改满分分数</text>
+          </view>
+          <view class="dropdown-divider"></view>
+          <view class="dropdown-item danger" data-action="clearGroup" bindtap="onDropdownItemTap">
+            <text>🗑️ 清空本组数据</text>
+          </view>
+        </view>
+      </view>
+      <!-- 遮罩层，点击关闭下拉菜单 -->
+      <view class="dropdown-mask" wx:if="{{showEditDropdown}}" bindtap="closeEditDropdown"></view>
+    </view>
+    
+    <!-- 批量操作 - 根据当前选项卡显示不同内容 -->
+    <view class="control-item">
+      <view class="control-label">批量操作:</view>
+      
+      <!-- 默写统计表格时 -->
+      <view class="batch-operations" wx:if="{{activeTab === 'recite'}}">
+        <view class="control-input-group">
+          <input 
+            type="text" 
+            value="{{studentIdsInput}}" 
+            bindinput="onStudentIdsInput"
+            placeholder="例如：3,5,7"
+            class="text-input"
+          />
+          <button class="btn mini-btn" bindtap="batchMarkDone">标记为已过</button>
+        </view>
+        <view class="btn-group">
+          <button class="btn success-btn" bindtap="markSelectedAsDone" wx:if="{{selectedStudent}}">
+            标记选中为已过
+          </button>
+          <button class="btn danger-btn" bindtap="markSelectedAsNotDone" wx:if="{{selectedStudent}}">
+            标记选中为未过
+          </button>
+        </view>
+      </view>
+      
+      <!-- 分数统计表格时 -->
+      <view class="batch-operations" wx:if="{{activeTab === 'score'}}">
+        <view class="control-input-group">
+          <input 
+            type="text" 
+            value="{{studentIdsInput}}" 
+            bindinput="onStudentIdsInput"
+            placeholder="例如：3,5,7"
+            class="text-input"
+          />
+          <input 
+            type="number" 
+            value="{{scoreInput}}" 
+            bindinput="onScoreInputBatch"
+            placeholder="分数"
+            class="score-input-small"
+          />
+          <button class="btn mini-btn" bindtap="batchSetScore">批量设置分数</button>
+        </view>
+        <view class="btn-group">
+          <button class="btn primary-btn" bindtap="showSetScoreModal" wx:if="{{selectedScoreStudent}}">
+            更改此学生分数
+          </button>
+        </view>
+      </view>
+    </view>
+  </view>
+  
+  <!-- 统计信息 -->
+  <view class="stats">
+    <text>已过人数: {{doneCount}} / {{totalCount}}</text>
+    <text class="score-info">满分: {{fullScore}}分</text>
+    <button class="btn export-btn" bindtap="exportCurrentGroup">导出本组</button>
+    <button class="btn warning-btn" bindtap="exportAllGroups">导出全部40组</button>
+    <button class="btn" bindtap="exportByCategory">按分类导出</button>
+  </view>
+  
+  <!-- 选项卡切换 -->
+  <view class="tab-container">
+    <view 
+      class="tab-item {{activeTab === 'recite' ? 'active' : ''}}" 
+      bindtap="switchTab" 
+      data-tab="recite"
+    >
+      默写统计
+    </view>
+    <view 
+      class="tab-item {{activeTab === 'score' ? 'active' : ''}}" 
+      bindtap="switchTab" 
+      data-tab="score"
+    >
+      分数统计
+    </view>
+  </view>
+  
+  <!-- 默写统计表格 -->
+  <view class="table-container" wx:if="{{activeTab === 'recite'}}">
+    <view class="table-title">
+      📋 第{{currentTableNum}}组 {{displayGroupName}} 学生名单
+    </view>
+    <scroll-view class="table-scroll" scroll-y>
+      <view class="table">
+        <view class="table-header">
+          <view class="table-col">序号</view>
+          <view class="table-col">姓名</view>
+          <view class="table-col">状态</view>
+        </view>
+        <block wx:for="{{students}}" wx:key="id">
+          <view 
+            class="table-row {{selectedStudent && selectedStudent.id === item.id ? 'selected' : ''}}"
+            data-index="{{index}}"
+            bindtap="selectStudent"
+          >
+            <view class="table-col">{{index + 1}}</view>
+            <view class="table-col">{{item.name}}</view>
+            <view class="table-col">
+              <button 
+                class="status-btn {{item.status === '已过' ? 'done' : 'not-done'}}"
+                data-id="{{item.id}}"
+                bindtap="toggleStatus"
+              >
+                {{item.status}}
+              </button>
+            </view>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+  
+  <!-- 分数统计表格 -->
+  <view class="score-container" wx:if="{{activeTab === 'score'}}">
+    <view class="table-title">
+      📊 第{{currentTableNum}}组 {{displayGroupName}} 分数统计
+    </view>
+    <view class="score-info-bar">
+      <text>满分: {{fullScore}}分 | 及格: {{Math.floor(fullScore * 0.6)}}分</text>
+    </view>
+    <scroll-view class="table-scroll" scroll-y>
+      <view class="table">
+        <view class="table-header">
+          <view class="table-col">序号</view>
+          <view class="table-col">姓名</view>
+          <view class="table-col">分数</view>
+          <view class="table-col">状态</view>
+        </view>
+        <block wx:for="{{scoreStudents}}" wx:key="id">
+          <view 
+            class="table-row {{selectedScoreStudent && selectedScoreStudent.id === item.id ? 'selected' : ''}}"
+            data-index="{{index}}"
+            bindtap="selectScoreStudent"
+          >
+            <view class="table-col">{{index + 1}}</view>
+            <view class="table-col">{{item.name}}</view>
+            <view class="table-col">
+              <view class="score-display">{{item.score}}</view>
+            </view>
+            <view class="table-col">
+              <button 
+                class="score-status-btn {{item.score >= fullScore ? 'full-score' : item.score >= fullScore * 0.6 ? 'pass' : 'fail'}}"
+              >
+                {{item.score >= fullScore ? '满分' : item.score >= fullScore * 0.6 ? '及格' : '不及格'}}
+              </button>
+            </view>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+    <view class="score-stats">
+      <text>平均分: {{averageScore.toFixed(1)}} | 最高分: {{maxScore}} | 最低分: {{minScore}}</text>
+    </view>
+  </view>
+</view>
+
+<!-- 首次打开输入前缀模态框 -->
+<view class="modal {{showFirstPrefixModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">🏷️ 设置组别前缀</text>
+    </view>
+    <view class="modal-body">
+      <text>欢迎使用默写统计系统！</text>
+      <text>请为以下班级设置前缀：</text>
+      <view class="prefix-input-group">
+        <text class="prefix-label">九班默写前缀:</text>
+        <input 
+          type="text" 
+          value="{{newNinePrefix}}" 
+          bindinput="onNewNinePrefixInput"
+          placeholder="例如：九班默写"
+          class="prefix-input"
+        />
+      </view>
+      <view class="prefix-input-group">
+        <text class="prefix-label">十班默写前缀:</text>
+        <input 
+          type="text" 
+          value="{{newTenPrefix}}" 
+          bindinput="onNewTenPrefixInput"
+          placeholder="例如：十班默写"
+          class="prefix-input"
+        />
+      </view>
+      <text class="modal-hint">提示：前缀将用于区分不同班级的默写组</text>
+    </view>
+    <view class="modal-footer">
+      <button class="btn" bindtap="saveFirstPrefix">保存并开始使用</button>
+    </view>
+  </view>
+</view>
+
+<!-- 更改前缀模态框 -->
+<view class="modal {{showPrefixModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">🏷️ 更改前缀设置</text>
+      <text class="close" bindtap="closeModals">×</text>
+    </view>
+    <view class="modal-body">
+      <text>修改班级前缀：</text>
+      <view class="prefix-input-group">
+        <text class="prefix-label">九班默写前缀:</text>
+        <input 
+          type="text" 
+          value="{{newNinePrefix}}" 
+          bindinput="onNewNinePrefixInput"
+          placeholder="例如：九班默写"
+          class="prefix-input"
+        />
+      </view>
+      <view class="prefix-input-group">
+        <text class="prefix-label">十班默写前缀:</text>
+        <input 
+          type="text" 
+          value="{{newTenPrefix}}" 
+          bindinput="onNewTenPrefixInput"
+          placeholder="例如：十班默写"
+          class="prefix-input"
+        />
+      </view>
+      <text class="modal-hint">提示：修改后，相应分类的组名会自动更新</text>
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="closeModals">取消</button>
+      <button class="btn" bindtap="savePrefix">保存前缀</button>
+    </view>
+  </view>
+</view>
+
+<!-- 更改满分模态框 -->
+<view class="modal {{showFullScoreModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">💯 更改满分分数</text>
+      <text class="close" bindtap="closeModals">×</text>
+    </view>
+    <view class="modal-body">
+      <text>当前满分分数: {{fullScore}}分</text>
+      <input 
+        type="number" 
+        value="{{newFullScoreInput}}" 
+        bindinput="onNewFullScoreInput"
+        placeholder="请输入新的满分分数"
+        class="modal-input"
+      />
+      <text class="modal-hint">提示：修改后，达到满分的学生将自动标记为"已过"</text>
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="closeModals">取消</button>
+      <button class="btn" bindtap="saveFullScore">保存满分</button>
+    </view>
+  </view>
+</view>
+
+<!-- 批量改名模态框 -->
+<view class="modal {{showNameModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">📝 批量修改学生名字</text>
+      <text class="close" bindtap="closeModals">×</text>
+    </view>
+    <view class="modal-body">
+      <text>请将54个名字用英文逗号隔开：</text>
+      <textarea 
+        value="{{namesInput}}" 
+        bindinput="onNamesInput"
+        placeholder="张三,李四,王五,..."
+        class="modal-textarea"
+        auto-height
+      />
+      <text class="modal-hint">提示：名字数量必须是54个。</text>
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="closeModals">取消</button>
+      <button class="btn" bindtap="saveNewNames">保存新名字</button>
+    </view>
+  </view>
+</view>
+
+<!-- 修改组名模态框 -->
+<view class="modal {{showGroupModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">🏷️ 修改组别名</text>
+      <text class="close" bindtap="closeModals">×</text>
+    </view>
+    <view class="modal-body">
+      <text>当前组号: {{currentTableNum}} | 所属分类: {{currentCategory.name}}</text>
+      <input 
+        type="text" 
+        value="{{newGroupNameInput}}" 
+        bindinput="onNewGroupNameInput"
+        placeholder="请输入组别名"
+        class="modal-input"
+      />
+      <view class="prefix-info" wx:if="{{currentCategory.hasPrefix}}">
+        完整组名将显示为: {{currentCategory.prefix}} - {{newGroupNameInput || '新组名'}}
+      </view>
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="closeModals">取消</button>
+      <button class="btn" bindtap="saveNewGroupName">保存组名</button>
+    </view>
+  </view>
+</view>
+
+<!-- 修改学生姓名模态框 -->
+<view class="modal {{showEditStudentModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">✏️ 修改学生姓名</text>
+      <text class="close" bindtap="closeModals">×</text>
+    </view>
+    <view class="modal-body">
+      <text>学生编号: {{selectedStudent ? selectedStudent.num : '-'}}</text>
+      <text>原姓名: {{selectedStudent ? selectedStudent.name : '-'}}</text>
+      <input 
+        type="text" 
+        value="{{newStudentNameInput}}" 
+        bindinput="onNewStudentNameInput"
+        placeholder="请输入新姓名"
+        class="modal-input"
+      />
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="closeModals">取消</button>
+      <button class="btn" bindtap="saveStudentName">保存修改</button>
+    </view>
+  </view>
+</view>
+
+<!-- 更改学生分数模态框 -->
+<view class="modal {{showSetScoreModal ? 'show' : ''}}">
+  <view class="modal-content">
+    <view class="modal-header">
+      <text class="modal-title">💯 更改学生分数</text>
+      <text class="close" bindtap="closeModals">×</text>
+    </view>
+    <view class="modal-body">
+      <text>学生编号: {{selectedScoreStudent ? selectedScoreStudent.num : '-'}}</text>
+      <text>学生姓名: {{selectedScoreStudent ? selectedScoreStudent.name : '-'}}</text>
+      <text>当前分数: {{selectedScoreStudent ? selectedScoreStudent.score : '0'}} / {{fullScore}}</text>
+      <input 
+        type="number" 
+        value="{{newScoreInput}}" 
+        bindinput="onNewScoreInput"
+        placeholder="请输入新的分数"
+        class="modal-input"
+      />
+      <text class="modal-hint">提示：达到满分({{fullScore}}分)的学生将自动标记为"已过"</text>
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="closeModals">取消</button>
+      <button class="btn success-btn" bindtap="saveScore">保存分数</button>
+    </view>
+  </view>
+</view>
+
+<!-- 确认模态框 -->
+<view class="modal {{showConfirmModal ? 'show' : ''}}">
+  <view class="modal-content confirm-modal">
+    <view class="modal-body">
+      <text class="confirm-text">{{confirmMessage}}</text>
+    </view>
+    <view class="modal-footer">
+      <button class="btn cancel-btn" bindtap="cancelConfirm">取消</button>
+      <button class="btn danger-btn" bindtap="confirmAction">确定</button>
+    </view>
+  </view>
+</view>
